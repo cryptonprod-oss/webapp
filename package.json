@@ -1,0 +1,14 @@
+{
+  "name": "telegram-shop-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["backend", "bot", "frontend"],
+  "scripts": {
+    "build": "npm run -w backend build && npm run -w bot build && npm run -w frontend build",
+    "test": "npm run -w backend test",
+    "dev": "concurrently \"npm run -w backend dev\" \"npm run -w bot dev\" \"npm run -w frontend dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1"
+  }
+}
