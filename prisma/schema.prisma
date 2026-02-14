@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoryKey {
+  SILVER
+  GOLD
+  PLATINUM
+  ALL_IN
+  PRIVATE
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELED
+}
+
+enum PaymentProvider {
+  TELEGRAM
+  MOCK
+}
+
+model User {
+  id                String   @id @default(cuid())
+  telegramId        BigInt   @unique
+  username          String?
+  firstName         String?
+  lastName          String?
+  languageCode      String?
+  isAuthorized      Boolean  @default(false)
+  firstSeenAt       DateTime @default(now())
+  lastSeenAt        DateTime @updatedAt
+  startPayload      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  views             View[]
+  orders            Order[]
+  accessGrants      AccessGrant[]
+  promoRedemptions  PromoRedemption[]
+  utmEvents         UtmEvent[]
+  broadcasts        BroadcastLog[]
+}
+
+model Category {
+  id        String      @id @default(cuid())
+  key       CategoryKey @unique
+  title     String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  tariffs   Tariff[]
+}
+
+model Tariff {
+  id            String   @id @default(cuid())
+  categoryId    String
+  title         String
+  shortDesc     String
+  longDesc      String
+  priceKopecks  Int
+  lifetime      Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  channelIds    String[]
+  coverMediaId  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  category      Category @relation(fields: [categoryId], references: [id])
+  media         Media[]
+  coverMedia    Media?   @relation("CoverMedia", fields: [coverMediaId], references: [id])
+  views         View[]
+  orders        Order[]
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  tariffId  String
+  url       String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  tariff    Tariff   @relation(fields: [tariffId], references: [id])
+}
+
+model View {
+  id           String   @id @default(cuid())
+  tariffId      String
+  userId        String?
+  fingerprint   String?
+  viewedAt      DateTime @default(now())
+  tariff        Tariff   @relation(fields: [tariffId], references: [id])
+  user          User?    @relation(fields: [userId], references: [id])
+
+  @@index([tariffId, viewedAt])
+  @@unique([tariffId, userId], map: "unique_user_view")
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  userId           String
+  tariffId         String
+  status           OrderStatus @default(PENDING)
+  baseAmount       Int
+  discountAmount   Int @default(0)
+  finalAmount      Int
+  promoCodeId      String?
+  providerPayload  String      @unique
+  createdAt        DateTime    @default(now())
+  paidAt           DateTime?
+  user             User        @relation(fields: [userId], references: [id])
+  tariff           Tariff      @relation(fields: [tariffId], references: [id])
+  payment          Payment?
+  promoCode        PromoCode?  @relation(fields: [promoCodeId], references: [id])
+  accessGrants     AccessGrant[]
+
+  @@index([userId, createdAt])
+}
+
+model Payment {
+  id                 String          @id @default(cuid())
+  orderId            String          @unique
+  provider           PaymentProvider
+  telegramChargeId   String?         @unique
+  providerChargeId   String?
+  amount             Int
+  currency           String
+  rawUpdate          Json
+  createdAt          DateTime        @default(now())
+  order              Order           @relation(fields: [orderId], references: [id])
+}
+
+model AccessGrant {
+  id         String   @id @default(cuid())
+  userId     String
+  orderId    String
+  tariffId   String
+  channelId  String
+  inviteLink String
+  expiresAt  DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id])
+}
+
+model PromoCode {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Int
+  startsAt        DateTime?
+  endsAt          DateTime?
+  activationLimit Int?
+  minAmount       Int?
+  categoryId      String?
+  tariffIds       String[]
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  redemptions     PromoRedemption[]
+  orders          Order[]
+}
+
+model PromoRedemption {
+  id            String   @id @default(cuid())
+  promoCodeId   String
+  userId        String
+  orderId       String   @unique
+  discountValue Int
+  createdAt     DateTime @default(now())
+  promoCode     PromoCode @relation(fields: [promoCodeId], references: [id])
+  user          User      @relation(fields: [userId], references: [id])
+}
+
+model UtmEvent {
+  id          String   @id @default(cuid())
+  userId      String?
+  type        String
+  source      String?
+  medium      String?
+  campaign    String?
+  content     String?
+  term        String?
+  payload     String?
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id])
+}
+
+model Broadcast {
+  id           String   @id @default(cuid())
+  createdBy    BigInt
+  text         String
+  mediaType    String?
+  mediaUrl     String?
+  audienceType String
+  filterJson   Json?
+  createdAt    DateTime @default(now())
+  logs         BroadcastLog[]
+}
+
+model BroadcastLog {
+  id          String   @id @default(cuid())
+  broadcastId String
+  userId      String
+  status      String
+  error       String?
+  createdAt   DateTime @default(now())
+  broadcast   Broadcast @relation(fields: [broadcastId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+}
